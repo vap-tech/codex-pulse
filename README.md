@@ -89,10 +89,10 @@ Ensure `~/.local/bin` is in the desktop session's `PATH` for the installed launc
 Download the `.deb` for your distribution from [GitHub Releases](https://github.com/vap-tech/codex-pulse/releases/latest). Packages are available for KDE neon with native Wayland placement and Ubuntu 24.04 with XWayland placement, both for amd64. In the download directory, install the package using its filename:
 
 ```sh
-sudo apt install ./codex-pulse_0.1.0_kde-neon_amd64.deb
+sudo apt install ./codex-pulse_0.1.1_kde-neon_amd64.deb
 ```
 
-For Ubuntu, use `codex-pulse_0.1.0_ubuntu-24.04_amd64.deb`. See [Building a Debian package](CONTRIBUTING.md#build-a-debian-package) for other build environments.
+For Ubuntu, use `codex-pulse_0.1.1_ubuntu-24.04_amd64.deb`. See [Building a Debian package](CONTRIBUTING.md#build-a-debian-package) for other build environments.
 
 ### Start automatically in Plasma
 

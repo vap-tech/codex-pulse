@@ -14,7 +14,7 @@ Client::Client(QObject *parent) : QObject(parent)
     });
     connect(&process, &QProcess::started, this, [this] {
         send({{"id", 1}, {"method", "initialize"}, {"params", QJsonObject{
-            {"clientInfo", QJsonObject{{"name", "codex_pulse"}, {"title", "Codex Pulse"}, {"version", "0.1.0"}}}}}});
+            {"clientInfo", QJsonObject{{"name", "codex_pulse"}, {"title", "Codex Pulse"}, {"version", CODEX_PULSE_VERSION}}}}}});
     });
     connect(&process, &QProcess::readyReadStandardOutput, this, &Client::receive);
     // Drain diagnostics, but never display or persist potentially sensitive server output.

@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
-project(codex-pulse VERSION 0.1.0 LANGUAGES CXX)
+project(codex-pulse VERSION 0.1.1 LANGUAGES CXX)
+add_compile_definitions(CODEX_PULSE_VERSION="${PROJECT_VERSION}")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets)

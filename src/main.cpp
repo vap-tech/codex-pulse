@@ -603,7 +603,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName("CodexPulse");
     QCoreApplication::setApplicationName("codex-pulse");
-    QCoreApplication::setApplicationVersion("0.1.0");
+    QCoreApplication::setApplicationVersion(QStringLiteral(CODEX_PULSE_VERSION));
     QCommandLineParser parser;
     parser.setApplicationDescription("Native Codex usage monitor for KDE Plasma");
     parser.addHelpOption(); parser.addVersionOption();
