@@ -21,6 +21,8 @@ The automated tests use temporary local session fixtures and a fake app-server. 
 | `usage` | Parsing percentages, window labels and state thresholds |
 | `client` | JSON-RPC initialization, polling, notifications and errors |
 | `icon` | Outline contrast, transparency and status-dot colors |
+| `popup-placement` | Panel edges, missing tray geometry, small screens and monitor coordinates |
+| `tray-interaction` | Primary click, repeat click, Escape and independent/reentrant settings |
 
 ## Generate previews
 
@@ -40,6 +42,7 @@ Use labelled demo data for repository screenshots. Check both appearances and, f
 | `src/client.*` | Optional Codex app-server transport |
 | `src/usage.*` | Quota parsing and status rules |
 | `src/icon.*`, `src/theme.h` | Tray artwork and palette handling |
+| `src/popupplacement.*` | Tray-relative geometry and lower-right fallback |
 | `assets/` | Desktop launcher and application icon |
 | `tests/` | Offline tests and protocol fixture |
 
@@ -48,3 +51,9 @@ Use labelled demo data for repository screenshots. Check both appearances and, f
 Explain the user-visible change and how you checked it. Add focused tests for parsing, transport or state changes. Include demo screenshots for visual changes. Keep the application native and local-first, and keep unavailable or stale data explicit.
 
 Contributions are provided under the project's [MIT license](LICENSE).
+
+## Native Wayland checks
+
+Install LayerShellQt 6.6+ development files to enable the native panel. On a Plasma Wayland desktop, check a real tray click: the panel should open above the desktop panel, dismiss on Escape or focus loss, and toggle on repeated primary clicks. Settings must open independently without showing a second usage window. Headless tests exercise the interaction code and placement calculations, but do not validate compositor behavior.
+
+To also check the portable build, configure a separate directory with `-DWITH_LAYER_SHELL=OFF`. Without native integration the app uses XWayland if available, unless a Qt platform is explicitly selected.

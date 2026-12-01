@@ -2,6 +2,10 @@
 #include "icon.h"
 #include "theme.h"
 #include "localusage.h"
+#include "popupplacement.h"
+#ifdef HAVE_LAYER_SHELL
+#include <LayerShellQt/Window>
+#endif
 #include <QApplication>
 #include <QCloseEvent>
 #include <QCommandLineParser>
@@ -18,6 +22,8 @@
 #include <QJsonDocument>
 #include <QMenu>
 #include <QProgressBar>
+#include <QPointer>
+#include <QKeyEvent>
 #include <QPushButton>
 #include <QSettings>
 #include <QScreen>
@@ -89,15 +95,17 @@ public:
         root->addWidget(card);
 
         auto *menu = new QMenu(this);
-        menu->addAction("Show Codex Pulse", this, [this] { showWindow(); });
+        auto *showUsage = menu->addAction("Show usage", this, [this] { showPopup(); });
+        showUsage->setObjectName("showUsage");
         auto *refreshAction = menu->addAction("Refresh", this, [this] { reconnect(); });
         refreshAction->setEnabled(!demo);
-        menu->addAction("Settings", this, [this] { settingsDialog(); });
+        auto *configure = menu->addAction("Settings", this, [this] { settingsDialog(); });
+        configure->setObjectName("openSettings");
         menu->addSeparator();
         menu->addAction("Quit", qApp, &QApplication::quit);
         tray.setContextMenu(menu);
         connect(&tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
-            if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) showPopup();
+            if (reason == QSystemTrayIcon::Trigger) showPopup();
         });
         updateTray(State::Offline, "No usage data");
         if (QSystemTrayIcon::isSystemTrayAvailable()) tray.show();
@@ -124,6 +132,20 @@ public:
         }
     }
 protected:
+    bool event(QEvent *event) override
+    {
+        if (popupMode && event->type() == QEvent::WindowDeactivate) {
+            QTimer::singleShot(0, this, [this] {
+                if (popupMode && !isActiveWindow()) hide();
+            });
+        }
+        return QWidget::event(event);
+    }
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if (popupMode && event->key() == Qt::Key_Escape) { hide(); event->accept(); }
+        else QWidget::keyPressEvent(event);
+    }
     void changeEvent(QEvent *event) override
     {
         QWidget::changeEvent(event);
@@ -191,22 +213,42 @@ private:
         tray.setIcon(pulseIcon(state, false, outline));
         tray.setToolTip(QString("Codex Pulse%1\n%2").arg(demo ? " · DEMO" : "", text));
     }
-    void showWindow() {
-        setWindowFlag(Qt::Popup, false);
-        showNormal(); raise(); activateWindow();
-    }
     void showPopup()
     {
-        if (isVisible() && windowFlags().testFlag(Qt::Popup)) { hide(); return; }
-        setWindowFlag(Qt::Popup, true);
-        resize(480, 410);
+        if (settingsWindow) { settingsWindow->raise(); settingsWindow->activateWindow(); return; }
+        if (popupMode && isVisible()) { hide(); return; }
+        hide();
+        popupMode = true;
+        setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+        resize(480, qMax(410, minimumSizeHint().height()));
+        layout()->activate();
         const QRect anchor = tray.geometry();
         const QPoint point = anchor.isValid() ? anchor.center() : QCursor::pos();
-        const auto *screen = QGuiApplication::screenAt(point);
-        const QRect bounds = (screen ? screen : QGuiApplication::primaryScreen())->availableGeometry();
-        const int x = qBound(bounds.left(), point.x() - width() / 2, qMax(bounds.left(), bounds.right() - width() + 1));
-        const int y = point.y() > bounds.center().y() ? point.y() - height() - 12 : point.y() + 12;
-        move(x, qBound(bounds.top(), y, qMax(bounds.top(), bounds.bottom() - height() + 1)));
+        auto *screen = QGuiApplication::screenAt(point);
+        if (!screen) screen = QGuiApplication::primaryScreen();
+        const QRect bounds = screen->availableGeometry();
+        const QRect placement = popupGeometry(size(), bounds, anchor);
+        move(placement.topLeft());
+#ifdef HAVE_LAYER_SHELL
+        if (QGuiApplication::platformName().startsWith("wayland")) {
+            winId();
+            auto *layer = LayerShellQt::Window::get(windowHandle());
+            layer->setScope("codex-pulse-popup");
+            layer->setLayer(LayerShellQt::Window::LayerOverlay);
+            layer->setExclusiveZone(0); // Respect the panel, but reserve no desktop space.
+            layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+            layer->setActivateOnShow(true);
+            if (anchor.isValid()) {
+                layer->setScreen(screen);
+                layer->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop) | LayerShellQt::Window::AnchorLeft);
+                layer->setMargins({placement.left() - bounds.left(), placement.top() - bounds.top(), 0, 0});
+            } else {
+                layer->setWantsToBeOnActiveScreen(true);
+                layer->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorBottom) | LayerShellQt::Window::AnchorRight);
+                layer->setMargins({0, 0, 10, 10});
+            }
+        }
+#endif
         show(); raise(); activateWindow();
     }
     QString executable() const
@@ -238,9 +280,14 @@ private:
     }
     void settingsDialog()
     {
-        // Keep the settings dialog alive when the tray popup loses focus.
-        if (windowFlags().testFlag(Qt::Popup)) showWindow();
-        QDialog dialog(this); dialog.setWindowTitle("Codex Pulse settings");
+        if (settingsWindow) { settingsWindow->raise(); settingsWindow->activateWindow(); return; }
+        hide();
+        // Settings are an independent normal window, never a transient layer popup.
+        QDialog dialog;
+        settingsWindow = &dialog;
+        dialog.setObjectName("settingsDialog");
+        dialog.setWindowTitle("Codex Pulse settings");
+        dialog.setWindowIcon(windowIcon());
         auto *layout = new QFormLayout(&dialog);
         auto *path = new QLineEdit(executable());
         path->setMinimumWidth(340);
@@ -297,6 +344,8 @@ private:
         }
     }
     bool demo;
+    bool popupMode = false;
+    QPointer<QDialog> settingsWindow;
     bool stale = false;
     QSettings settings;
     Client client;
@@ -307,8 +356,14 @@ private:
     QLabel *status = nullptr;
 };
 
+#ifndef CODEX_PULSE_NO_MAIN
 int main(int argc, char **argv)
 {
+#ifndef HAVE_LAYER_SHELL
+    // Unanchored Wayland top-levels cannot be positioned. Use XWayland when available.
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")
+        && !qEnvironmentVariableIsEmpty("DISPLAY")) qputenv("QT_QPA_PLATFORM", "xcb");
+#endif
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName("CodexPulse");
     QCoreApplication::setApplicationName("codex-pulse");
@@ -338,6 +393,7 @@ int main(int argc, char **argv)
     applyTheme(theme);
     if (parser.isSet("snapshot") && !parser.isSet("demo")) parser.showHelp(1);
     PulseWindow window(parser.isSet("demo"));
+    app.setQuitOnLastWindowClosed(!QSystemTrayIcon::isSystemTrayAvailable());
     if (!parser.isSet("tray") || !QSystemTrayIcon::isSystemTrayAvailable()) window.show();
     if (parser.isSet("snapshot")) {
         window.show();
@@ -347,3 +403,4 @@ int main(int argc, char **argv)
     }
     return app.exec();
 }
+#endif

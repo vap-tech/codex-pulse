@@ -69,6 +69,12 @@ cmake --install build --prefix ~/.local
 
 Ensure `~/.local/bin` is in the desktop session's `PATH` for the installed launcher. Closing the window keeps the app in the tray; right-click the icon and choose **Quit** to exit. If no system tray is available, the app opens a regular window and exits when it closes.
 
+### KDE Wayland panels
+
+With **LayerShellQt 6.6+** available at build time, the usage panel uses a native Wayland layer surface. It opens next to the tray when icon geometry is available, or at the lower right of the active screen, above the desktop panel. It reserves no screen space. Click again, press Escape or switch focus to dismiss it. Settings open as a separate window.
+
+On a recent KDE neon installation, install `liblayershellqtinterface-dev` before configuring CMake. The integration is detected automatically. Builds without it use XWayland when available so the popup can still be positioned; an explicit `QT_QPA_PLATFORM` setting is respected. `-DWITH_LAYER_SHELL=OFF` disables the native integration.
+
 ## Make it fit your panel
 
 Open **Settings** from the popup or the tray menu.
