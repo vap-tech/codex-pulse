@@ -1,5 +1,6 @@
 #pragma once
 #include <QJsonObject>
+#include <QList>
 #include <QString>
 #include <optional>
 
@@ -14,12 +15,18 @@ struct Usage {
     std::optional<Window> secondary;
     State state(int low = 25, int critical = 10) const;
     bool available() const { return primary.has_value() || secondary.has_value(); }
+    Usage at(qint64 now) const;
 };
 Usage parseUsage(const QJsonObject &result);
 QString windowLabel(const std::optional<Window> &window, const QString &fallback);
-struct Reset {
-    qint64 at;
-    QString label;
+struct ResetCredit {
+    QString title;
+    std::optional<qint64> expiresAt; // 0 is an explicit no-expiry date.
 };
-std::optional<Reset> nextReset(const Usage &usage, qint64 now);
-QString resetCountdown(qint64 seconds);
+struct ResetCredits {
+    qint64 availableCount;
+    QList<ResetCredit> details;
+    qint64 availableAt(qint64 now) const;
+};
+std::optional<ResetCredits> parseResetCredits(const QJsonObject &result);
+QString expiryCountdown(qint64 seconds);

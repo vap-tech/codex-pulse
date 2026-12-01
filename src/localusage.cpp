@@ -86,11 +86,7 @@ LocalSnapshot readLocalUsage(const QString &home, const QDateTime &now)
         best.error = "No local Codex usage snapshot. Use Codex, then refresh.";
         return best;
     }
-    // A passed reset doesn't prove a new allowance is available. Wait for a new event.
-    for (auto *window : {&best.usage.primary, &best.usage.secondary}) {
-        if (*window && (*window)->resetsAt > 0 && (*window)->resetsAt <= now.toSecsSinceEpoch()) window->reset();
-    }
+    best.usage = best.usage.at(now.toSecsSinceEpoch());
     best.stale = best.recordedAt.secsTo(now) > 15 * 60;
-    if (!best.usage.available()) best.error = "Local usage windows have expired. Use Codex, then refresh.";
     return best;
 }

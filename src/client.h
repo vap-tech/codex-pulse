@@ -13,7 +13,9 @@ public:
     void start(const QString &executable);
     void stop();
     void refresh();
+    void requestUsage(const QString &executable);
     std::function<void(const QJsonObject &)> onUsage;
+    std::function<void(const QJsonObject &)> onSnapshot;
     std::function<void(const QString &)> onError;
 private:
     void send(const QJsonObject &message);

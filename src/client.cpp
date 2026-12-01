@@ -38,8 +38,8 @@ Client::~Client()
 void Client::start(const QString &executable)
 {
     stop();
-    process.start(executable, {"app-server", "--listen", "stdio://"});
     timeout.start();
+    process.start(executable, {"app-server", "--listen", "stdio://"});
 }
 
 void Client::stop()
@@ -66,6 +66,13 @@ void Client::refresh()
     pending = nextId++;
     send({{"id", pending}, {"method", "account/rateLimits/read"}, {"params", QJsonObject{}}});
     timeout.start();
+}
+
+void Client::requestUsage(const QString &executable)
+{
+    if (timeout.isActive()) return;
+    if (initialized) refresh();
+    else start(executable);
 }
 
 void Client::fail(const QString &message)
@@ -99,7 +106,7 @@ void Client::receive()
             continue;
         }
         const int id = msg.value("id").toInt(-1);
-        if (id != 1 && id != pending) continue;
+        if (id < 0 || (id != 1 && id != pending)) continue;
         if (msg.contains("error")) {
             fail(QStringLiteral("Usage unavailable. Run ‘codex login’ and check your connection, then refresh."));
             continue;
@@ -112,7 +119,9 @@ void Client::receive()
             refresh();
         } else {
             pending = -1;
-            if (onUsage) onUsage(msg.value("result").toObject());
+            const auto result = msg.value("result").toObject();
+            if (onSnapshot) onSnapshot(result);
+            if (onUsage) onUsage(result);
         }
     }
 }

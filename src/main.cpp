@@ -31,6 +31,7 @@
 #include <QStandardPaths>
 #include <QSystemTrayIcon>
 #include <QTextStream>
+#include <QStringList>
 #include <QVBoxLayout>
 #include <QShowEvent>
 #include <QHideEvent>
@@ -97,26 +98,38 @@ public:
         root->addWidget(card);
 
         auto *resetCard = new QFrame;
-        resetCard->setObjectName("nextResetCard");
-        resetCard->setStyleSheet("QFrame#nextResetCard { background: palette(alternate-base); border-radius: 12px; }");
+        resetCard->setObjectName("freeResetsCard");
+        resetCard->setStyleSheet("QFrame#freeResetsCard { background: palette(alternate-base); border-radius: 12px; }");
         auto *resetLayout = new QVBoxLayout(resetCard);
         resetLayout->setContentsMargins(18, 14, 18, 14);
         resetLayout->setSpacing(6);
-        auto *resetHeading = new QLabel("Next reset");
-        resetHeading->setForegroundRole(QPalette::PlaceholderText);
+        auto *resetHeader = new QHBoxLayout;
+        auto *resetHeading = new QLabel("Free resets");
+        font = resetHeading->font(); font.setBold(true); resetHeading->setFont(font);
+        resetCheck = new QPushButton("Check with Codex");
+        resetCheck->setToolTip("Read your free resets online using the existing Codex CLI login.");
+        connect(resetCheck, &QPushButton::clicked, this, [this] { requestCredits(); });
+        resetHeader->addWidget(resetHeading);
+        resetHeader->addStretch();
+        resetHeader->addWidget(resetCheck);
         resetValue = new QLabel;
-        resetValue->setObjectName("nextResetCountdown");
+        resetValue->setObjectName("freeResetCount");
         font = resetValue->font(); font.setPointSize(18); font.setBold(true); resetValue->setFont(font);
         resetDetail = new QLabel;
-        resetDetail->setObjectName("nextResetDetail");
+        resetDetail->setObjectName("freeResetDetails");
+        resetDetail->setTextFormat(Qt::PlainText);
         resetDetail->setForegroundRole(QPalette::PlaceholderText);
         resetDetail->setWordWrap(true);
-        resetLayout->addWidget(resetHeading);
+        resetLayout->addLayout(resetHeader);
         resetLayout->addWidget(resetValue);
         resetLayout->addWidget(resetDetail);
         root->addWidget(resetCard);
         resetClock.setInterval(1000);
-        connect(&resetClock, &QTimer::timeout, this, [this] { updateNextReset(); });
+        connect(&resetClock, &QTimer::timeout, this, [this] {
+            const auto now = QDateTime::currentSecsSinceEpoch();
+            if (nextWindowEnd > 0 && now >= nextWindowEnd) render();
+            else updateFreeResets();
+        });
 
         // A tray menu must outlive the usage surface being hidden on focus loss.
         // Parenting it to that surface makes Wayland dismiss both together.
@@ -148,7 +161,16 @@ public:
         });
         updateTray(State::Offline, "No usage data");
         if (QSystemTrayIcon::isSystemTrayAvailable()) tray.show();
+        client.onSnapshot = [this](const QJsonObject &result) {
+            checkingCredits = false;
+            creditsError = false;
+            credits = parseResetCredits(result);
+            creditsCheckedAt = QDateTime::currentDateTime();
+            updateFreeResets();
+            stopAfterManualCheck();
+        };
         client.onUsage = [this](const QJsonObject &result) {
+            if (localSource()) return;
             stale = false;
             usage = parseUsage(result);
             render();
@@ -157,12 +179,19 @@ public:
                 : "No usage windows available for this account.");
         };
         client.onError = [this](const QString &message) {
+            checkingCredits = false;
+            creditsError = true;
+            updateFreeResets();
+            if (localSource()) { stopAfterManualCheck(); return; }
             usage = {}; render(); status->setText(message);
         };
         connect(&poll, &QTimer::timeout, this, [this] { reconnect(); });
         if (demo) {
             const auto now = QDateTime::currentSecsSinceEpoch();
             usage = {Window{76, 300, now + 7200}, Window{24, 10080, now + 172800}};
+            credits = ResetCredits{3, {{"Full reset (Weekly + 5 hr)", now + 18120},
+                                       {"Full reset (Weekly + 5 hr)", now + 950400},
+                                       {"Full reset (Weekly + 5 hr)", now + 2160000}}};
             render();
         } else {
             render();
@@ -173,7 +202,7 @@ public:
 protected:
     void showEvent(QShowEvent *event) override
     {
-        updateNextReset();
+        render();
         resetClock.start();
         QWidget::showEvent(event);
     }
@@ -249,36 +278,68 @@ private:
         row.value->setStyleSheet(QString("color: %1;").arg(textColor.name()));
         row.bar->setStyleSheet(QString("QProgressBar { border: none; border-radius: 4px; background: palette(midlight); }"
             "QProgressBar::chunk { background: %1; border-radius: 4px; }").arg(color.name()));
-        const auto reset = window && window->resetsAt > 0
-            ? "Resets " + QDateTime::fromSecsSinceEpoch(window->resetsAt).toLocalTime().toString("ddd, d MMM HH:mm")
-            : QString("Reset time unavailable");
+        QString reset = "Reset time unavailable";
+        if (window && window->resetsAt > 0)
+            reset = "Resets " + QDateTime::fromSecsSinceEpoch(window->resetsAt).toLocalTime().toString("ddd, d MMM HH:mm");
+        else if (window && window->left == 100)
+            reset = "Reset timer not started";
         row.bar->setToolTip(reset); row.value->setToolTip(reset);
-        row.reset->setText(window && window->resetsAt > 0 ? reset : QString());
+        row.reset->setText(window ? reset : QString());
         row.reset->setVisible(!row.reset->text().isEmpty());
     }
     void render()
     {
-        renderRow(primary, usage.primary, "5-hour limit");
-        renderRow(secondary, usage.secondary, "Weekly limit");
-        updateTray(stale ? State::Offline : usage.state(), QString("%1: %2\n%3: %4%5").arg(primary.name->text(), primary.value->text(),
+        const auto current = usage.at(QDateTime::currentSecsSinceEpoch());
+        nextWindowEnd = 0;
+        for (const auto *window : {&current.primary, &current.secondary}) {
+            if (*window && (*window)->resetsAt > 0 && (nextWindowEnd == 0 || (*window)->resetsAt < nextWindowEnd))
+                nextWindowEnd = (*window)->resetsAt;
+        }
+        renderRow(primary, current.primary, "5-hour limit");
+        renderRow(secondary, current.secondary, "Weekly limit");
+        updateTray(stale ? State::Offline : current.state(), QString("%1: %2\n%3: %4%5").arg(primary.name->text(), primary.value->text(),
             secondary.name->text(), secondary.value->text(), stale ? "\nStale local snapshot" : ""));
-        updateNextReset();
+        updateFreeResets();
     }
-    void updateNextReset()
+    void updateFreeResets()
     {
         if (!resetValue) return;
-        const auto now = QDateTime::currentSecsSinceEpoch();
-        const auto next = nextReset(usage, now);
-        if (next) {
-            resetValue->setText(resetCountdown(next->at - now));
-            resetDetail->setText(QString("%1 · %2").arg(next->label,
-                QDateTime::fromSecsSinceEpoch(next->at).toLocalTime().toString("ddd, d MMM · HH:mm:ss")));
-        } else {
-            const bool elapsed = (usage.primary && usage.primary->resetsAt > 0) || (usage.secondary && usage.secondary->resetsAt > 0);
-            resetValue->setText(elapsed ? "Waiting for update" : "Unavailable");
-            resetDetail->setText(elapsed ? "Reset time passed · use Codex to confirm new limits."
-                                        : "No reset time in the current snapshot.");
+        resetCheck->setVisible(!demo && localSource() && !autoCheckCredits());
+        resetCheck->setEnabled(!checkingCredits);
+        if (!credits) {
+            resetValue->clear();
+            resetValue->hide();
+            if (checkingCredits) resetDetail->setText("Checking through Codex…");
+            else if (creditsError) resetDetail->setText("Could not check free resets. Verify the Codex CLI login and try again.");
+            else if (creditsCheckedAt.isValid()) resetDetail->setText("Codex did not report free resets.");
+            else resetDetail->setText("Check availability and expiry using the Codex CLI.");
+            return;
         }
+        const auto now = QDateTime::currentSecsSinceEpoch();
+        resetValue->setText(QString("%1 available").arg(credits->availableAt(now)));
+        resetValue->show();
+        QStringList details;
+        bool firstExpiry = true;
+        for (const auto &credit : credits->details) {
+            const auto expiry = credit.expiresAt.value_or(0);
+            if (expiry > 0 && expiry <= now) continue;
+            QString line = credit.title + '\n';
+            if (expiry > 0) {
+                const auto localTime = QDateTime::fromSecsSinceEpoch(expiry).toLocalTime();
+                line += QString("Expires %1").arg(localTime.toString("d MMM, HH:mm t"));
+                if (firstExpiry) line += QString(" · in %1").arg(expiryCountdown(expiry - now));
+                firstExpiry = false;
+            } else {
+                line += credit.expiresAt ? "No expiry" : "Expiry unavailable";
+            }
+            details.append(line);
+        }
+        const auto unlisted = credits->availableCount - credits->details.size();
+        if (unlisted > 0) details.append(QString("Expiry details unavailable for %1").arg(unlisted));
+        if (creditsError || (!demo && localSource() && !autoCheckCredits()))
+            details.append(QString("Last checked %1%2").arg(creditsCheckedAt.toString("d MMM, HH:mm"),
+                creditsError ? " · refresh failed" : ""));
+        resetDetail->setText(details.join("\n\n"));
     }
     void updateTray(State state, const QString &text)
     {
@@ -338,14 +399,26 @@ private:
         const auto detected = QStandardPaths::findExecutable("codex");
         return settings.value("executable", detected.isEmpty() ? "codex" : detected).toString();
     }
-    void startClient()
+    bool localSource() const { return settings.value("source", "local").toString() == "local"; }
+    bool autoCheckCredits() const { return settings.value("checkFreeResets", false).toBool(); }
+    void stopAfterManualCheck()
     {
-        client.start(executable());
+        if (!localSource() || autoCheckCredits()) return;
+        QTimer::singleShot(0, this, [this] {
+            if (localSource() && !autoCheckCredits() && !checkingCredits) client.stop();
+        });
+    }
+    void requestCredits()
+    {
+        checkingCredits = true;
+        creditsError = false;
+        updateFreeResets();
+        client.requestUsage(executable());
     }
     void reconnect()
     {
         if (demo) return;
-        if (settings.value("source", "local").toString() == "local") {
+        if (localSource()) {
             const auto snapshot = readLocalUsage(codexHome());
             usage = snapshot.usage;
             stale = snapshot.stale;
@@ -354,11 +427,9 @@ private:
                 ? QString("Local snapshot · recorded %1%2").arg(snapshot.recordedAt.toLocalTime().toString("d MMM HH:mm:ss"),
                     stale ? " · stale, use Codex to update" : "")
                 : snapshot.error);
-            return;
+            if (!autoCheckCredits()) return;
         }
-        // A failed read clears available data; the next poll restarts the server.
-        if (!usage.available()) startClient();
-        else client.refresh();
+        requestCredits();
     }
     void settingsDialog()
     {
@@ -380,9 +451,13 @@ private:
         source->addItem("Local session logs (offline)", "local");
         source->addItem("Codex app-server (network via CLI)", "server");
         source->setCurrentIndex(qMax(0, source->findData(settings.value("source", "local"))));
-        path->setEnabled(source->currentData() == "server");
-        connect(source, &QComboBox::currentIndexChanged, path, [source, path] { path->setEnabled(source->currentData() == "server"); });
+        auto *checkFreeResets = new QCheckBox("Check free resets online through Codex");
+        checkFreeResets->setChecked(autoCheckCredits());
+        auto updateSourceControl = [source, checkFreeResets] { checkFreeResets->setEnabled(source->currentData() == "local"); };
+        updateSourceControl();
+        connect(source, &QComboBox::currentIndexChanged, checkFreeResets, updateSourceControl);
         layout->addRow("Usage source", source);
+        layout->addRow("Free resets", checkFreeResets);
         layout->addRow("Codex executable", path);
         layout->addRow("Refresh every", interval);
         auto *theme = new QComboBox;
@@ -402,15 +477,15 @@ private:
         contrast->setEnabled(outline->isChecked());
         connect(outline, &QCheckBox::toggled, contrast, &QWidget::setEnabled);
         layout->addRow("Outline contrast", contrast);
-        auto *hint = new QLabel("Local mode reads quota snapshots from CODEX_HOME (default ~/.codex).\nNo keys or network requests. Data updates as you use Codex.\nClosing the window keeps the app in the system tray.");
+        auto *hint = new QLabel("Local quota snapshots come from CODEX_HOME (default ~/.codex).\nOnline checks use your existing Codex CLI login.\nClosing the window keeps the app in the system tray.");
         hint->setWordWrap(true); layout->addRow(hint);
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
         connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
         connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
         layout->addRow(buttons);
         if (dialog.exec() == QDialog::Accepted) {
-            const bool sourceChanged = settings.value("source", "local") != source->currentData();
             settings.setValue("source", source->currentData());
+            settings.setValue("checkFreeResets", checkFreeResets->isChecked());
             settings.setValue("executable", path->text().trimmed());
             settings.setValue("pollSeconds", interval->value());
             settings.setValue("outlineIcon", outline->isChecked());
@@ -419,7 +494,8 @@ private:
             applyTheme(theme->currentData().toString());
             render();
             if (!demo) {
-                if (sourceChanged) client.stop();
+                client.stop();
+                credits.reset(); creditsCheckedAt = {}; checkingCredits = false; creditsError = false;
                 usage = {}; stale = false; render();
                 poll.start(interval->value() * 1000); reconnect();
             }
@@ -438,11 +514,17 @@ private:
     QSystemTrayIcon tray;
     QTimer poll;
     QTimer resetClock;
+    qint64 nextWindowEnd = 0;
+    std::optional<ResetCredits> credits;
+    QDateTime creditsCheckedAt;
+    bool checkingCredits = false;
+    bool creditsError = false;
     Usage usage;
     Row primary{}, secondary{};
     QLabel *status = nullptr;
     QLabel *resetValue = nullptr;
     QLabel *resetDetail = nullptr;
+    QPushButton *resetCheck = nullptr;
 };
 
 #ifndef CODEX_PULSE_NO_MAIN

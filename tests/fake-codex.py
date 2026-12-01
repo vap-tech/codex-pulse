@@ -26,7 +26,8 @@ for line in sys.stdin:
             print(json.dumps({"id": message["id"], "error": {"code": -32000, "message": "Fixture error"}}), flush=True)
             continue
         payload = {"rateLimits": {"primary": {"usedPercent": 24}}}
-        print(json.dumps({"id": message["id"], "result": payload}), flush=True)
+        summary = {"availableCount": 3, "credits": None}
+        print(json.dumps({"id": message["id"], "result": {**payload, "rateLimitResetCredits": summary}}), flush=True)
         if reads == 1:
             print(json.dumps({"method": "account/rateLimits/updated", "params": payload}), flush=True)
     else:

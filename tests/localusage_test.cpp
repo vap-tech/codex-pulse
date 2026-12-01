@@ -55,9 +55,11 @@ int main(int argc, char **argv)
     snapshot = readLocalUsage(home, now.addSecs(1800));
     check(snapshot.stale && snapshot.usage.available(), "Retain but mark old snapshots stale");
     snapshot = readLocalUsage(home, now.addSecs(7201));
-    check(!snapshot.usage.primary && snapshot.usage.secondary, "Expired windows are unknown, not reset to 100 percent");
+    check(snapshot.usage.primary && snapshot.usage.primary->left == 100 && snapshot.usage.primary->resetsAt == 0
+        && snapshot.usage.secondary && snapshot.usage.secondary->left == 59, "Elapsed window is full with no countdown; future window is unchanged");
     snapshot = readLocalUsage(home, now.addDays(8));
-    check(!snapshot.usage.available() && !snapshot.error.isEmpty(), "All expired windows are unavailable");
+    check(snapshot.usage.state() == State::Normal && snapshot.usage.secondary->resetsAt == 0 && snapshot.stale,
+        "Elapsed limits remain readable and oldest observations still show as stale");
     write(home + "/sessions/latest.jsonl", record(now.addSecs(-1), 0, reset) + '\n');
     snapshot = readLocalUsage(home, now);
     check(snapshot.usage.primary && snapshot.usage.primary->left == 100, "Zero usage is valid");
