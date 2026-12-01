@@ -57,3 +57,5 @@ Contributions are provided under the project's [MIT license](LICENSE).
 Install LayerShellQt 6.6+ development files to enable the native panel. On a Plasma Wayland desktop, check a real tray click: the panel should open above the desktop panel, dismiss on Escape or focus loss, and toggle on repeated primary clicks. Settings must open independently without showing a second usage window. Headless tests exercise the interaction code and placement calculations, but do not validate compositor behavior.
 
 To also check the portable build, configure a separate directory with `-DWITH_LAYER_SHELL=OFF`. Without native integration the app uses XWayland if available, unless a Qt platform is explicitly selected.
+
+Run `./build/window-test --native-menu` on the desktop to check the usage-panel → context-menu transition against the actual compositor. It briefly opens a demo panel and a menu, verifies menu exposure and focus, tests Escape and repeated opening, then selects Show usage and exits. The default headless interaction test also covers independent menu ownership and panel dismissal.

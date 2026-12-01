@@ -94,7 +94,22 @@ public:
         body->addWidget(status);
         root->addWidget(card);
 
-        auto *menu = new QMenu(this);
+        // A tray menu must outlive the usage surface being hidden on focus loss.
+        // Parenting it to that surface makes Wayland dismiss both together.
+        auto *menu = &trayMenu;
+#ifdef HAVE_LAYER_SHELL
+        nativeMenu = QGuiApplication::platformName().startsWith("wayland");
+        // Qt::Popup auto-dismisses during the brief focus gap between layer surfaces.
+        if (nativeMenu) menu->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+#endif
+        connect(menu, &QMenu::aboutToShow, this, [this] {
+            ++menuGeneration;
+            nativeMenuActivated = false;
+            hide();
+            // Standalone Qt menus also need their own surface on Wayland.
+            positionTraySurface(&trayMenu);
+        });
+        menu->installEventFilter(this);
         auto *showUsage = menu->addAction("Show usage", this, [this] { showPopup(); });
         showUsage->setObjectName("showUsage");
         auto *refreshAction = menu->addAction("Refresh", this, [this] { reconnect(); });
@@ -132,11 +147,22 @@ public:
         }
     }
 protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (nativeMenu && watched == &trayMenu && event->type() == QEvent::WindowActivate) nativeMenuActivated = true;
+        if (nativeMenu && nativeMenuActivated && watched == &trayMenu && event->type() == QEvent::WindowDeactivate) {
+            const auto generation = menuGeneration;
+            QTimer::singleShot(0, &trayMenu, [this, generation] {
+                if (generation == menuGeneration && trayMenu.isVisible() && !trayMenu.isActiveWindow()) trayMenu.hide();
+            });
+        }
+        return QWidget::eventFilter(watched, event);
+    }
     bool event(QEvent *event) override
     {
         if (popupMode && event->type() == QEvent::WindowDeactivate) {
             QTimer::singleShot(0, this, [this] {
-                if (popupMode && !isActiveWindow()) hide();
+                if (popupMode && isVisible() && !isActiveWindow()) hide();
             });
         }
         return QWidget::event(event);
@@ -222,18 +248,23 @@ private:
         setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
         resize(480, qMax(410, minimumSizeHint().height()));
         layout()->activate();
+        positionTraySurface(this);
+        show(); raise(); activateWindow();
+    }
+    void positionTraySurface(QWidget *surface)
+    {
         const QRect anchor = tray.geometry();
         const QPoint point = anchor.isValid() ? anchor.center() : QCursor::pos();
         auto *screen = QGuiApplication::screenAt(point);
         if (!screen) screen = QGuiApplication::primaryScreen();
         const QRect bounds = screen->availableGeometry();
-        const QRect placement = popupGeometry(size(), bounds, anchor);
-        move(placement.topLeft());
+        const QRect placement = popupGeometry(surface->size(), bounds, anchor);
+        surface->move(placement.topLeft());
 #ifdef HAVE_LAYER_SHELL
         if (QGuiApplication::platformName().startsWith("wayland")) {
-            winId();
-            auto *layer = LayerShellQt::Window::get(windowHandle());
-            layer->setScope("codex-pulse-popup");
+            surface->winId();
+            auto *layer = LayerShellQt::Window::get(surface->windowHandle());
+            layer->setScope(surface == this ? "codex-pulse-popup" : "codex-pulse-menu");
             layer->setLayer(LayerShellQt::Window::LayerOverlay);
             layer->setExclusiveZone(0); // Respect the panel, but reserve no desktop space.
             layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
@@ -249,7 +280,6 @@ private:
             }
         }
 #endif
-        show(); raise(); activateWindow();
     }
     QString executable() const
     {
@@ -345,10 +375,14 @@ private:
     }
     bool demo;
     bool popupMode = false;
+    bool nativeMenu = false;
+    bool nativeMenuActivated = false;
+    quint64 menuGeneration = 0;
     QPointer<QDialog> settingsWindow;
     bool stale = false;
     QSettings settings;
     Client client;
+    QMenu trayMenu;
     QSystemTrayIcon tray;
     QTimer poll;
     Usage usage;

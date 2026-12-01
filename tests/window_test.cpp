@@ -2,6 +2,7 @@
 #include "../src/main.cpp"
 #include <cstdlib>
 #include <iostream>
+#include <QWindow>
 
 static void check(bool ok, const char *why)
 {
@@ -17,6 +18,40 @@ int main(int argc, char **argv)
     auto click = [&](QSystemTrayIcon::ActivationReason reason) {
         QMetaObject::invokeMethod(tray, "activated", Qt::DirectConnection, Q_ARG(QSystemTrayIcon::ActivationReason, reason));
     };
+    if (app.arguments().contains("--native-menu")) {
+        // Manual desktop regression: surface must remain mapped after its old owner hides.
+        click(QSystemTrayIcon::Trigger);
+        QTimer::singleShot(200, &window, [&] {
+            auto *menu = tray->contextMenu();
+            menu->popup(QCursor::pos());
+            QTimer::singleShot(1000, &window, [&, menu] {
+                check(!window.isVisible(), "Usage panel must be hidden behind context menu");
+                check(menu->isVisible() && menu->windowHandle() && menu->windowHandle()->isExposed(),
+                    "Context menu must remain visible and exposed on the real compositor");
+                check(menu->isActiveWindow(), "Context menu must receive keyboard focus");
+                QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+                QCoreApplication::sendEvent(menu, &escape);
+                check(!menu->isVisible(), "Escape must dismiss the native tray menu");
+                click(QSystemTrayIcon::Trigger);
+                QTimer::singleShot(200, &window, [&, menu] {
+                    menu->popup(QCursor::pos());
+                    QTimer::singleShot(500, &window, [&, menu] {
+                        check(!window.isVisible() && menu->isVisible() && menu->windowHandle()->isExposed(),
+                            "Repeated panel to menu transition must keep the menu exposed");
+                        menu->setActiveAction(menu->actions().first());
+                        QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+                        QCoreApplication::sendEvent(menu, &enter);
+                        QTimer::singleShot(200, &window, [&, menu] {
+                            check(!menu->isVisible() && window.isVisible(), "Selecting Show usage closes the menu and opens usage");
+                            window.hide();
+                            app.exit(0);
+                        });
+                    });
+                });
+            });
+        });
+        return app.exec();
+    }
     click(QSystemTrayIcon::Trigger);
     check(window.isVisible() && window.windowType() == Qt::Tool, "Primary click opens a tool panel, not an unparented Qt::Popup");
     click(QSystemTrayIcon::DoubleClick);
@@ -32,7 +67,17 @@ int main(int argc, char **argv)
     QCoreApplication::sendEvent(&window, &deactivate);
     app.processEvents();
     check(!window.isVisible(), "Losing focus dismisses the usage panel");
-    auto *settings = window.findChild<QAction *>("openSettings");
+    click(QSystemTrayIcon::Trigger);
+    auto *menu = tray->contextMenu();
+    check(menu, "Find tray context menu");
+    menu->popup(QPoint(300, 300));
+    QCoreApplication::sendEvent(&window, &deactivate);
+    app.processEvents();
+    check(!window.isVisible(), "Opening the tray menu closes the usage panel");
+    check(menu->isVisible(), "Closing the usage panel must not dismiss the tray menu");
+    menu->hide();
+    check(!menu->parentWidget(), "Tray menu is independent of the dismissible usage panel");
+    auto *settings = menu->findChild<QAction *>("openSettings");
     check(settings, "Find settings action");
     for (int attempt = 0; attempt < 2; ++attempt) {
         QTimer::singleShot(0, &window, [&] {
