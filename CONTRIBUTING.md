@@ -1,0 +1,50 @@
+# Contributing to Codex Pulse
+
+Small, focused changes are welcome. For a larger feature, open an issue first so the intended behavior is clear.
+
+## Build and test
+
+Install a C++17 compiler, CMake 3.21+, Qt 6.4+ Widgets development files and Python 3 (used by the fake app-server fixture).
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+./build/codex-pulse --demo
+```
+
+The automated tests use temporary local session fixtures and a fake app-server. They do not require a Codex account or a network connection.
+
+| Test | Coverage |
+| --- | --- |
+| `localusage` | Session tails, incomplete records, quota buckets, timestamps and expired windows |
+| `usage` | Parsing percentages, window labels and state thresholds |
+| `client` | JSON-RPC initialization, polling, notifications and errors |
+| `icon` | Outline contrast, transparency and status-dot colors |
+
+## Generate previews
+
+```sh
+QT_QPA_PLATFORM=offscreen ./build/codex-pulse --demo --theme light --snapshot build/preview-light.png
+QT_QPA_PLATFORM=offscreen ./build/codex-pulse --demo --theme dark --snapshot build/preview-dark.png
+```
+
+Use labelled demo data for repository screenshots. Check both appearances and, for tray changes, both panel contrasts. Headless previews cover rendering; popup placement and tray interaction also need a desktop session.
+
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/main.cpp` | Window, tray popup, settings and application entry point |
+| `src/localusage.*` | Read-only local quota snapshots |
+| `src/client.*` | Optional Codex app-server transport |
+| `src/usage.*` | Quota parsing and status rules |
+| `src/icon.*`, `src/theme.h` | Tray artwork and palette handling |
+| `assets/` | Desktop launcher and application icon |
+| `tests/` | Offline tests and protocol fixture |
+
+## Pull requests
+
+Explain the user-visible change and how you checked it. Add focused tests for parsing, transport or state changes. Include demo screenshots for visual changes. Keep the application native and local-first, and keep unavailable or stale data explicit.
+
+Contributions are provided under the project's [MIT license](LICENSE).

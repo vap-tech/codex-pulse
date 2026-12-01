@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a problem with the tray, quotas or application behavior.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Launch Codex Pulse…
+        2. Open…
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Distribution, desktop/Plasma version, Qt version and X11 or Wayland.
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Usage source
+      options:
+        - Local session logs
+        - Codex app-server
+        - Demo
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Codex Pulse version/commit and Codex CLI version, if relevant.
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional details
+      description: Error message, demo screenshot or other context.

@@ -1,0 +1,114 @@
+<div align="center">
+
+<img src="assets/codex-pulse.svg" width="88" alt="Codex Pulse logo">
+
+# Codex Pulse
+
+**Your Codex limits, a click away.**
+
+A lightweight, native system tray indicator for OpenAI Codex usage on KDE Plasma.
+
+[![Build](https://github.com/vap-tech/codex-pulse/actions/workflows/build.yml/badge.svg)](https://github.com/vap-tech/codex-pulse/actions/workflows/build.yml)
+[![Qt 6](https://img.shields.io/badge/Qt-6-41CD52?logo=qt&logoColor=white)](https://www.qt.io/)
+[![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white)](CMakeLists.txt)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+[Get started](#get-started) · [Data sources](docs/data-sources.md) · [Contributing](CONTRIBUTING.md) · [Report a bug](https://github.com/vap-tech/codex-pulse/issues/new?template=bug-report.yml)
+
+</div>
+
+## A quiet place for your quotas
+
+- **Local by default.** Reads quota snapshots already saved by Codex. No API keys, extra login or network requests in local mode.
+- **An outline and a dot.** A monochrome pulse icon fits the panel; a small color dot shows the quota state. A fully colored variant is also available.
+- **Details on demand.** Click the tray icon for 5-hour and weekly limits, remaining percentages, progress bars and reset times.
+- **Light and dark.** Follow the desktop theme or choose an appearance. Adjust icon contrast independently for the panel.
+- **Honest about freshness.** See when a local snapshot was recorded. Stale data is labelled; expired windows become unavailable.
+- **Native Qt 6.** C++17 and Qt Widgets, with an optional Codex app-server source for live reads through the CLI.
+
+## Take a look
+
+| Light | Dark |
+| :---: | :---: |
+| ![Codex Pulse in light mode](docs/assets/preview-light.png) | ![Codex Pulse in dark mode](docs/assets/preview-dark.png) |
+
+<p align="center">
+  <img src="docs/assets/tray-states.svg" width="720" alt="Outline tray icons with green, amber, red and grey status dots on light and dark panels">
+</p>
+
+<p align="center"><sub>Previews use labelled demo data. The tray icon carries the status; quotas live in the popup.</sub></p>
+
+## Get started
+
+Requires Linux, a C++17 compiler, CMake 3.21+ and Qt 6.4+ Widgets development files.
+
+On Ubuntu 24.04 / KDE neon:
+
+```sh
+sudo apt install build-essential cmake qt6-base-dev python3
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/codex-pulse --tray
+```
+
+The app reads `~/.codex/sessions` and `~/.codex/archived_sessions`, or the corresponding directories in `CODEX_HOME`. If no quota snapshot exists yet, use Codex in your terminal, then click **Refresh**.
+
+Local mode does not need to find `codex` on the desktop's `PATH`. It uses the files your CLI already writes.
+
+Try the interface without touching your Codex data:
+
+```sh
+./build/codex-pulse --demo
+```
+
+### Install for your user
+
+```sh
+cmake --install build --prefix ~/.local
+```
+
+Ensure `~/.local/bin` is in the desktop session's `PATH` for the installed launcher. Closing the window keeps the app in the tray; right-click the icon and choose **Quit** to exit. If no system tray is available, the app opens a regular window and exits when it closes.
+
+## Make it fit your panel
+
+Open **Settings** from the popup or the tray menu.
+
+| Setting | Options |
+| --- | --- |
+| Usage source | Local session logs (default), or Codex app-server |
+| Appearance | Follow desktop, Light, Dark |
+| Tray icon | Outline with a status dot (default), or colored outline |
+| Outline contrast | Automatic, light panel, dark panel |
+| Refresh interval | 30–3600 seconds; default 60 |
+
+The lower of the available remaining percentages determines the status:
+
+| Dot | Meaning |
+| --- | --- |
+| 🟢 Normal | More than 25% left |
+| 🟡 Low | 25% or less left |
+| 🔴 Critical | 10% or less left |
+| ⚪ Offline / stale | No usable windows, or a local snapshot older than 15 minutes |
+
+**Refresh in local mode rereads the files.** It does not force Codex to fetch new limits. Local snapshots may lag behind activity on other devices; the popup shows their original recording time. [How data is read →](docs/data-sources.md)
+
+## Useful commands
+
+```sh
+# Print the local quota snapshot as JSON
+QT_QPA_PLATFORM=offscreen ./build/codex-pulse --read-local
+
+# Open the demo with a specific appearance
+./build/codex-pulse --demo --theme dark
+
+# Run the offline test suite
+ctest --test-dir build --output-on-failure
+```
+
+See [Contributing](CONTRIBUTING.md) for development and preview commands. GitHub Actions builds Debug and Release and publishes demo previews as workflow artifacts.
+
+## Credits & license
+
+The interaction takes cues from [Omarchy's agents panel](https://github.com/basecamp/omarchy/tree/master/shell/plugins/agents): compact quota rows, meters and reset times. Codex Pulse has its own Qt Widgets implementation.
+
+Licensed under [MIT](LICENSE). An independent project, unaffiliated with OpenAI or KDE.

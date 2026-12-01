@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Codex Pulse
+Comment=Native system tray indicator for OpenAI Codex usage and rate limits
+Exec=codex-pulse --tray
+Icon=codex-pulse
+Terminal=false
+Categories=Utility;Monitor;
+Keywords=codex;usage;rate limits;
