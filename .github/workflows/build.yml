@@ -44,6 +44,7 @@ jobs:
         run: |
           ./build/codex-pulse --demo --theme light --snapshot build/preview-light.png
           ./build/codex-pulse --demo --theme dark --snapshot build/preview-dark.png
+          ./build/codex-pulse --demo --theme dark --snapshot-tab resets --snapshot build/preview-free-resets.png
       - name: Upload demo previews
         if: matrix.build_type == 'Release'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

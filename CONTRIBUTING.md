@@ -29,6 +29,7 @@ The automated tests use temporary local session fixtures and a fake app-server. 
 ```sh
 QT_QPA_PLATFORM=offscreen ./build/codex-pulse --demo --theme light --snapshot build/preview-light.png
 QT_QPA_PLATFORM=offscreen ./build/codex-pulse --demo --theme dark --snapshot build/preview-dark.png
+QT_QPA_PLATFORM=offscreen ./build/codex-pulse --demo --theme dark --snapshot-tab resets --snapshot build/preview-free-resets.png
 ```
 
 Use labelled demo data for repository screenshots. Check both appearances and, for tray changes, both panel contrasts. Headless previews cover rendering; popup placement and tray interaction also need a desktop session.

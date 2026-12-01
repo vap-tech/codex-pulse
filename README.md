@@ -29,15 +29,20 @@ A lightweight, native system tray indicator for OpenAI Codex usage on KDE Plasma
 
 ## Take a look
 
-| Light | Dark |
+| Usage · light | Usage · dark |
 | :---: | :---: |
 | ![Codex Pulse in light mode](docs/assets/preview-light.png) | ![Codex Pulse in dark mode](docs/assets/preview-dark.png) |
+
+<p align="center">
+  <img src="docs/assets/preview-free-resets.png" width="420" alt="Free resets tab with three demo credits and a countdown to the closest expiry"><br>
+  <sub>Free resets · available credits and expiry dates</sub>
+</p>
 
 <p align="center">
   <img src="docs/assets/tray-states.svg" width="720" alt="Outline tray icons with green, amber, red and grey status dots on light and dark panels">
 </p>
 
-<p align="center"><sub>Previews use labelled demo data. The tray icon carries the status; quotas live in the popup.</sub></p>
+<p align="center"><sub>Previews use demo data. The tray dot indicates the current status.</sub></p>
 
 ## Get started
 

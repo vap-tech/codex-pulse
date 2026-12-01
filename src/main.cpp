@@ -131,6 +131,11 @@ public:
         resetScroll->setWidget(resetDetail);
         resetLayout->addLayout(resetHeader);
         resetLayout->addWidget(resetScroll);
+        if (demo) {
+            auto *demoLabel = new QLabel("Demo · sample data");
+            demoLabel->setForegroundRole(QPalette::PlaceholderText);
+            resetLayout->addWidget(demoLabel);
+        }
         pages->addTab(resetCard, "&Free resets");
         connect(pages, &QTabWidget::currentChanged, this, [this](int index) {
             if (index == 1) updateFreeResets();
@@ -210,6 +215,9 @@ public:
             QTimer::singleShot(0, this, [this] { reconnect(); });
         }
     }
+
+    void selectFreeResetsTab() { pages->setCurrentIndex(1); }
+
 protected:
     void showEvent(QShowEvent *event) override
     {
@@ -560,6 +568,7 @@ int main(int argc, char **argv)
     parser.addOption({"read-local", "Print the local quota snapshot as JSON and exit."});
     parser.addOption({"theme", "Override appearance: system, light, dark.", "theme"});
     parser.addOption({"snapshot", "Save a demo screenshot and exit (requires --demo).", "file"});
+    parser.addOption({"snapshot-tab", "Tab to capture with --snapshot: usage or resets.", "tab", "usage"});
     parser.process(app);
     if (parser.isSet("read-local")) {
         const auto snapshot = readLocalUsage(codexHome());
@@ -576,10 +585,14 @@ int main(int argc, char **argv)
     if (theme != "system" && theme != "light" && theme != "dark") parser.showHelp(1);
     applyTheme(theme);
     if (parser.isSet("snapshot") && !parser.isSet("demo")) parser.showHelp(1);
+    const auto snapshotTab = parser.value("snapshot-tab");
+    if (parser.isSet("snapshot-tab") && (!parser.isSet("snapshot") || (snapshotTab != "usage" && snapshotTab != "resets")))
+        parser.showHelp(1);
     PulseWindow window(parser.isSet("demo"));
     app.setQuitOnLastWindowClosed(!QSystemTrayIcon::isSystemTrayAvailable());
     if (!parser.isSet("tray") || !QSystemTrayIcon::isSystemTrayAvailable()) window.show();
     if (parser.isSet("snapshot")) {
+        if (snapshotTab == "resets") window.selectFreeResetsTab();
         window.show();
         QTimer::singleShot(300, &window, [&] {
             app.exit(window.grab().save(parser.value("snapshot")) ? 0 : 1);
