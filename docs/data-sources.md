@@ -45,7 +45,7 @@ It initializes the JSON-RPC connection, calls `account/rateLimits/read`, and acc
 
 This mode uses the CLI's existing login and can access the network through the CLI. Codex Pulse does not read or store credentials or display raw server diagnostics. Failed reads clear the previous values; subsequent polls retry.
 
-If `codex` is installed through nvm or another shell-specific environment, KDE's desktop `PATH` may differ from bash's. Run `command -v codex` in bash and paste that absolute executable path into Settings.
+Codex Pulse searches the desktop `PATH` first and then checks nvm's Node installations. It prefers a matching numeric nvm default when that installation contains Codex. For other shell-specific installs, run `command -v codex` in bash and paste the absolute executable path into Settings.
 
 Reference: [OpenAI Codex app-server protocol](https://developers.openai.com/codex/app-server/). The implementation was checked against Codex CLI 0.162.0 and local quota records; these formats may evolve.
 

@@ -1,4 +1,6 @@
 #include "client.h"
+#include <QFileInfo>
+#include <QDir>
 #include <QJsonDocument>
 #include <QSignalBlocker>
 
@@ -7,8 +9,8 @@ Client::Client(QObject *parent) : QObject(parent)
     timeout.setSingleShot(true);
     timeout.setInterval(20000);
     connect(&timeout, &QTimer::timeout, this, [this] {
+        stop();
         fail(QStringLiteral("Codex did not respond. Refresh to reconnect."));
-        process.kill();
     });
     connect(&process, &QProcess::started, this, [this] {
         send({{"id", 1}, {"method", "initialize"}, {"params", QJsonObject{
@@ -21,7 +23,8 @@ Client::Client(QObject *parent) : QObject(parent)
         if (error == QProcess::FailedToStart) fail(QStringLiteral("Cannot start Codex. Check the executable in Settings."));
     });
     connect(&process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, [this] {
-        fail(QStringLiteral("Codex disconnected. Refresh to reconnect."));
+        fail(initialized ? QStringLiteral("Codex disconnected. Refresh to reconnect.")
+                         : QStringLiteral("Codex exited before responding. Check that the CLI can start."));
     });
 }
 
@@ -38,6 +41,16 @@ Client::~Client()
 void Client::start(const QString &executable)
 {
     stop();
+    auto environment = QProcessEnvironment::systemEnvironment();
+    const QFileInfo program(executable);
+    if (program.isAbsolute()) {
+        const auto directory = program.absolutePath();
+        if (QFileInfo(directory + "/node").isExecutable()) {
+            const auto path = environment.value("PATH");
+            environment.insert("PATH", path.isEmpty() ? directory : directory + QDir::listSeparator() + path);
+        }
+    }
+    process.setProcessEnvironment(environment);
     timeout.start();
     process.start(executable, {"app-server", "--listen", "stdio://"});
 }

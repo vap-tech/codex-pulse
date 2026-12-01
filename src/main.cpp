@@ -15,6 +15,9 @@
 #include <QDateTime>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QElapsedTimer>
 #include <QFormLayout>
 #include <QFrame>
@@ -36,6 +39,7 @@
 #include <QTextStream>
 #include <QStringList>
 #include <QVBoxLayout>
+#include <QVersionNumber>
 #include <QShowEvent>
 #include <QHideEvent>
 #include <cmath>
@@ -180,7 +184,7 @@ public:
         showTrayIfAvailable();
         client.onSnapshot = [this](const QJsonObject &result) {
             checkingCredits = false;
-            creditsError = false;
+            creditsError.clear();
             credits = parseResetCredits(result);
             creditsCheckedAt = QDateTime::currentDateTime();
             updateFreeResets();
@@ -197,7 +201,7 @@ public:
         };
         client.onError = [this](const QString &message) {
             checkingCredits = false;
-            creditsError = true;
+            creditsError = message;
             updateFreeResets();
             if (localSource()) { stopAfterManualCheck(); return; }
             usage = {}; render(); status->setText(message);
@@ -342,7 +346,7 @@ private:
             resetValue->clear();
             resetValue->hide();
             if (checkingCredits) resetDetail->setText("Checking through Codex…");
-            else if (creditsError) resetDetail->setText("Could not check free resets. Verify the Codex CLI login and try again.");
+            else if (!creditsError.isEmpty()) resetDetail->setText(creditsError);
             else if (creditsCheckedAt.isValid()) resetDetail->setText("Codex did not report free resets.");
             else resetDetail->setText("Check availability and expiry using the Codex CLI.");
             return;
@@ -368,9 +372,9 @@ private:
         }
         const auto unlisted = credits->availableCount - credits->details.size();
         if (unlisted > 0) details.append(QString("Expiry details unavailable for %1").arg(unlisted));
-        if (creditsError || (!demo && localSource() && !autoCheckCredits()))
+        if (!creditsError.isEmpty() || (!demo && localSource() && !autoCheckCredits()))
             details.append(QString("Last checked %1%2").arg(creditsCheckedAt.toString("d MMM, HH:mm"),
-                creditsError ? " · refresh failed" : ""));
+                creditsError.isEmpty() ? "" : " · refresh failed"));
         resetDetail->setText(details.join("\n\n"));
     }
     void updateTray(State state, const QString &text)
@@ -429,8 +433,35 @@ private:
     }
     QString executable() const
     {
+        const auto configured = settings.value("executable").toString().trimmed();
+        if (!configured.isEmpty() && configured != "codex") return configured;
         const auto detected = QStandardPaths::findExecutable("codex");
-        return settings.value("executable", detected.isEmpty() ? "codex" : detected).toString();
+        if (!detected.isEmpty()) return detected;
+
+        const auto nvmHome = qEnvironmentVariable("NVM_DIR", QDir::homePath() + "/.nvm");
+        QFile alias(QDir(nvmHome).filePath("alias/default"));
+        QVersionNumber preferred;
+        if (alias.open(QIODevice::ReadOnly)) {
+            auto version = QString::fromUtf8(alias.read(128)).trimmed();
+            if (version.startsWith('v')) version.remove(0, 1);
+            preferred = QVersionNumber::fromString(version);
+        }
+        const QDir versions(QDir(nvmHome).filePath("versions/node"));
+        QString best;
+        QVersionNumber bestVersion;
+        bool bestPreferred = false;
+        for (const auto &entry : versions.entryList({"v*"}, QDir::Dirs | QDir::NoDotAndDotDot)) {
+            const auto version = QVersionNumber::fromString(entry.mid(1));
+            const auto bin = versions.filePath(entry + "/bin");
+            const bool matches = !preferred.isNull() && preferred.isPrefixOf(version);
+            if (!QFileInfo(bin + "/codex").isExecutable() || !QFileInfo(bin + "/node").isExecutable()) continue;
+            if (best.isEmpty() || (matches && !bestPreferred) || (matches == bestPreferred && version > bestVersion)) {
+                best = bin + "/codex";
+                bestVersion = version;
+                bestPreferred = matches;
+            }
+        }
+        return best.isEmpty() ? QStringLiteral("codex") : best;
     }
     bool localSource() const { return settings.value("source", "local").toString() == "local"; }
     bool autoCheckCredits() const { return settings.value("checkFreeResets", false).toBool(); }
@@ -444,7 +475,7 @@ private:
     void requestCredits()
     {
         checkingCredits = true;
-        creditsError = false;
+        creditsError.clear();
         updateFreeResets();
         client.requestUsage(executable());
     }
@@ -528,7 +559,7 @@ private:
             render();
             if (!demo) {
                 client.stop();
-                credits.reset(); creditsCheckedAt = {}; checkingCredits = false; creditsError = false;
+                credits.reset(); creditsCheckedAt = {}; checkingCredits = false; creditsError.clear();
                 usage = {}; stale = false; render();
                 poll.start(interval->value() * 1000); reconnect();
             }
@@ -551,7 +582,7 @@ private:
     std::optional<ResetCredits> credits;
     QDateTime creditsCheckedAt;
     bool checkingCredits = false;
-    bool creditsError = false;
+    QString creditsError;
     Usage usage;
     Row primary{}, secondary{};
     QLabel *status = nullptr;
