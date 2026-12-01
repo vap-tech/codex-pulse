@@ -44,6 +44,15 @@ A lightweight, native system tray indicator for OpenAI Codex usage on KDE Plasma
 
 <p align="center"><sub>Previews use demo data. The tray dot indicates the current status.</sub></p>
 
+Hover over the tray icon for a quick read of your remaining quotas:
+
+```text
+5-hour: 76% left
+Weekly: 24% left
+```
+
+Click the icon for progress bars and reset times. Right-click for Settings and Quit.
+
 ## Get started
 
 Requires Linux, a C++17 compiler, CMake 3.21+ and Qt 6.4+ Widgets development files.
