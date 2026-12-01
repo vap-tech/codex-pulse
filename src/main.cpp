@@ -27,9 +27,11 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QScreen>
+#include <QScrollArea>
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QSystemTrayIcon>
+#include <QTabWidget>
 #include <QTextStream>
 #include <QStringList>
 #include <QVBoxLayout>
@@ -64,9 +66,9 @@ public:
         titles->addWidget(title); titles->addWidget(subtitle);
         header->addLayout(titles, 1);
         root->addLayout(header);
-        auto *separator = new QFrame;
-        separator->setFrameShape(QFrame::HLine);
-        root->addWidget(separator);
+        pages = new QTabWidget;
+        pages->setDocumentMode(true);
+        root->addWidget(pages);
 
         auto *card = new QFrame;
         card->setObjectName("usageCard");
@@ -95,7 +97,7 @@ public:
         status->setWordWrap(true);
         status->setForegroundRole(QPalette::PlaceholderText);
         body->addWidget(status);
-        root->addWidget(card);
+        pages->addTab(card, "&Usage");
 
         auto *resetCard = new QFrame;
         resetCard->setObjectName("freeResetsCard");
@@ -104,31 +106,40 @@ public:
         resetLayout->setContentsMargins(18, 14, 18, 14);
         resetLayout->setSpacing(6);
         auto *resetHeader = new QHBoxLayout;
-        auto *resetHeading = new QLabel("Free resets");
-        font = resetHeading->font(); font.setBold(true); resetHeading->setFont(font);
-        resetCheck = new QPushButton("Check with Codex");
-        resetCheck->setToolTip("Read your free resets online using the existing Codex CLI login.");
-        connect(resetCheck, &QPushButton::clicked, this, [this] { requestCredits(); });
-        resetHeader->addWidget(resetHeading);
-        resetHeader->addStretch();
-        resetHeader->addWidget(resetCheck);
         resetValue = new QLabel;
         resetValue->setObjectName("freeResetCount");
         font = resetValue->font(); font.setPointSize(18); font.setBold(true); resetValue->setFont(font);
+        resetCheck = new QPushButton("Check with Codex");
+        resetCheck->setToolTip("Read your free resets online using the existing Codex CLI login.");
+        connect(resetCheck, &QPushButton::clicked, this, [this] { requestCredits(); });
+        resetHeader->addWidget(resetValue);
+        resetHeader->addStretch();
+        resetHeader->addWidget(resetCheck);
         resetDetail = new QLabel;
         resetDetail->setObjectName("freeResetDetails");
         resetDetail->setTextFormat(Qt::PlainText);
         resetDetail->setForegroundRole(QPalette::PlaceholderText);
         resetDetail->setWordWrap(true);
+        resetDetail->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+        resetDetail->setBackgroundRole(QPalette::AlternateBase);
+        resetDetail->setAutoFillBackground(true);
+        auto *resetScroll = new QScrollArea;
+        resetScroll->setFrameShape(QFrame::NoFrame);
+        resetScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        resetScroll->viewport()->setBackgroundRole(QPalette::AlternateBase);
+        resetScroll->setWidgetResizable(true);
+        resetScroll->setWidget(resetDetail);
         resetLayout->addLayout(resetHeader);
-        resetLayout->addWidget(resetValue);
-        resetLayout->addWidget(resetDetail);
-        root->addWidget(resetCard);
+        resetLayout->addWidget(resetScroll);
+        pages->addTab(resetCard, "&Free resets");
+        connect(pages, &QTabWidget::currentChanged, this, [this](int index) {
+            if (index == 1) updateFreeResets();
+        });
         resetClock.setInterval(1000);
         connect(&resetClock, &QTimer::timeout, this, [this] {
             const auto now = QDateTime::currentSecsSinceEpoch();
             if (nextWindowEnd > 0 && now >= nextWindowEnd) render();
-            else updateFreeResets();
+            else if (pages->currentIndex() == 1) updateFreeResets();
         });
 
         // A tray menu must outlive the usage surface being hidden on focus loss.
@@ -358,6 +369,7 @@ private:
         if (popupMode && isVisible()) { hide(); return; }
         hide();
         popupMode = true;
+        pages->setCurrentIndex(0);
         setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
         resize(480, qMax(410, minimumSizeHint().height()));
         layout()->activate();
@@ -522,6 +534,7 @@ private:
     Usage usage;
     Row primary{}, secondary{};
     QLabel *status = nullptr;
+    QTabWidget *pages = nullptr;
     QLabel *resetValue = nullptr;
     QLabel *resetDetail = nullptr;
     QPushButton *resetCheck = nullptr;

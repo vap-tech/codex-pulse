@@ -51,9 +51,9 @@ Reference: [OpenAI Codex app-server protocol](https://developers.openai.com/code
 
 ## Free resets
 
-The **Free resets** footer reads the `rateLimitResetCredits` summary from the same full `account/rateLimits/read` response that Omarchy uses. It shows the reported available count and each returned expiry in local time. The nearest expiry is first and has a live countdown. Credits with a known deadline drop from the list when it passes. If Codex supplies only a count, the footer shows that count and marks the expiry details as unavailable.
+The **Free resets** tab reads the `rateLimitResetCredits` summary from the same full `account/rateLimits/read` response that Omarchy uses. It shows the reported available count and each returned expiry in local time. The nearest expiry is first and has a live countdown. Credits with a known deadline drop from the list when it passes. If Codex supplies only a count, the tab shows that count and marks the expiry details as unavailable.
 
-In local quota mode, **Check with Codex** reads the free reset balance once using the existing CLI login. **Check free resets online through Codex** in Settings enables periodic checks while still reading usage percentages from local files. With **Codex app-server** as the usage source, the footer updates with the usual account poll. The footer provides a read-only view of the [banked resets on your account](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex).
+In local quota mode, **Check with Codex** reads the free reset balance once using the existing CLI login. **Check free resets online through Codex** in Settings enables periodic checks while still reading usage percentages from local files. With **Codex app-server** as the usage source, the tab updates with the usual account poll. The tab provides a read-only view of the [banked resets on your account](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex).
 
 ## Settings location
 

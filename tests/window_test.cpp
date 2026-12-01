@@ -56,14 +56,19 @@ int main(int argc, char **argv)
     check(window.isVisible() && window.windowType() == Qt::Tool, "Primary click opens a tool panel, not an unparented Qt::Popup");
     auto *count = window.findChild<QLabel *>("freeResetCount");
     auto *resetDetail = window.findChild<QLabel *>("freeResetDetails");
-    check(count && count->isVisible() && count->text() == "3 available", "Show the banked reset count in the panel");
-    check(resetDetail && resetDetail->text().count("Expires ") == 3 && resetDetail->text().contains(" · in "),
+    auto *pages = window.findChild<QTabWidget *>();
+    check(pages && pages->count() == 2 && pages->currentIndex() == 0, "Tray opens on the usage tab");
+    check(count && resetDetail && !count->isVisible() && !resetDetail->isVisible(), "Usage tab hides the loaded reset list");
+    pages->setCurrentIndex(1);
+    check(count->isVisible() && count->text() == "3 available", "Free resets tab shows the loaded count");
+    check(resetDetail->isVisible() && resetDetail->text().count("Expires ") == 3 && resetDetail->text().contains(" · in "),
         "List all known expiries and emphasize the nearest one");
     click(QSystemTrayIcon::DoubleClick);
     check(window.isVisible(), "Double-click signal must not immediately toggle the panel closed");
     click(QSystemTrayIcon::Trigger);
     check(!window.isVisible(), "Second primary click closes panel");
     click(QSystemTrayIcon::Trigger);
+    check(pages->currentIndex() == 0 && !resetDetail->isVisible(), "Reopening the tray returns to usage even after viewing resets");
     QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
     QCoreApplication::sendEvent(&window, &escape);
     check(!window.isVisible(), "Escape dismisses panel");

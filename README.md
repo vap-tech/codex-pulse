@@ -22,7 +22,7 @@ A lightweight, native system tray indicator for OpenAI Codex usage on KDE Plasma
 - **Local by default.** Reads quota snapshots already saved by Codex. Online checks for free resets are optional and use the existing CLI login.
 - **An outline and a dot.** A monochrome pulse icon fits the panel; a small color dot shows the quota state. A fully colored variant is also available.
 - **Details on demand.** Click the tray icon for 5-hour and weekly limits, remaining percentages, progress bars and reset times.
-- **Free resets before they expire.** The footer shows available promotional resets and their expiry dates, with a countdown to the closest deadline.
+- **Free resets before they expire.** Open the Free resets tab for available resets, their expiry dates and a countdown to the closest deadline. The tray opens on Usage.
 - **Light and dark.** Follow the desktop theme or choose an appearance. Adjust icon contrast independently for the panel.
 - **Window status at a glance.** A replenished quota shows 100% and an idle timer. Local snapshots show their recording time and a stale label when applicable.
 - **Native Qt 6.** C++17 and Qt Widgets, with an optional Codex app-server source for live reads through the CLI.
@@ -83,7 +83,7 @@ Open **Settings** from the popup or the tray menu.
 | Setting | Options |
 | --- | --- |
 | Usage source | Local session logs (default), or Codex app-server |
-| Free resets | Check on demand in the footer, or enable automatic online checks through Codex |
+| Free resets | Check on demand in the Free resets tab, or enable automatic online checks through Codex |
 | Appearance | Follow desktop, Light, Dark |
 | Tray icon | Outline with a status dot (default), or colored outline |
 | Outline contrast | Automatic, light panel, dark panel |
