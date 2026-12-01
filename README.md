@@ -13,7 +13,7 @@ A lightweight, native system tray indicator for OpenAI Codex usage on KDE Plasma
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white)](CMakeLists.txt)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[Get started](#get-started) · [Data sources](docs/data-sources.md) · [Contributing](CONTRIBUTING.md) · [Report a bug](https://github.com/vap-tech/codex-pulse/issues/new?template=bug-report.yml)
+[Download](https://github.com/vap-tech/codex-pulse/releases/latest) · [Get started](#get-started) · [Data sources](docs/data-sources.md) · [Contributing](CONTRIBUTING.md) · [Report a bug](https://github.com/vap-tech/codex-pulse/issues/new?template=bug-report.yml)
 
 </div>
 
@@ -86,7 +86,13 @@ Ensure `~/.local/bin` is in the desktop session's `PATH` for the installed launc
 
 ### Debian package
 
-Download the `codex-pulse-ubuntu-24.04-amd64` artifact from a successful [GitHub Actions build](https://github.com/vap-tech/codex-pulse/actions/workflows/build.yml), extract the archive and install the `.deb` with `sudo apt install ./codex-pulse_0.1.0_amd64.deb`. The Ubuntu build uses XWayland for tray panel placement. To build a package with native Wayland support on KDE neon, see [Building a Debian package](CONTRIBUTING.md#build-a-debian-package).
+Download the `.deb` for your distribution from [GitHub Releases](https://github.com/vap-tech/codex-pulse/releases/latest). Packages are available for KDE neon with native Wayland placement and Ubuntu 24.04 with XWayland placement, both for amd64. In the download directory, install the package using its filename:
+
+```sh
+sudo apt install ./codex-pulse_0.1.0_kde-neon_amd64.deb
+```
+
+For Ubuntu, use `codex-pulse_0.1.0_ubuntu-24.04_amd64.deb`. See [Building a Debian package](CONTRIBUTING.md#build-a-debian-package) for other build environments.
 
 ### Start automatically in Plasma
 
