@@ -316,8 +316,13 @@ private:
         }
         renderRow(primary, current.primary, "5-hour limit");
         renderRow(secondary, current.secondary, "Weekly limit");
-        updateTray(stale ? State::Offline : current.state(), QString("%1: %2\n%3: %4%5").arg(primary.name->text(), primary.value->text(),
-            secondary.name->text(), secondary.value->text(), stale ? "\nStale local snapshot" : ""));
+        const auto tooltipLine = [](const Row &row) {
+            auto period = row.name->text();
+            if (period.endsWith(" limit")) period.chop(6);
+            return QString("%1: %2").arg(period, row.value->text());
+        };
+        updateTray(stale ? State::Offline : current.state(), tooltipLine(primary) + '\n' + tooltipLine(secondary)
+            + (stale ? "\nStale local snapshot" : ""));
         updateFreeResets();
     }
     void updateFreeResets()
@@ -369,7 +374,7 @@ private:
                 : palette().color(QPalette::WindowText);
         }
         tray.setIcon(pulseIcon(state, false, outline));
-        tray.setToolTip(QString("Codex Pulse%1\n%2").arg(demo ? " · DEMO" : "", text));
+        tray.setToolTip(demo ? text + "\nDemo data" : text);
     }
     void showPopup()
     {
