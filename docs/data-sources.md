@@ -23,6 +23,8 @@ Files are read backwards in blocks. Other named quota buckets, malformed lines a
 - Refresh only rereads local files. A new snapshot is recorded when Codex writes another quota event.
 - Activity on other devices may not yet be reflected in the local snapshot.
 
+The **Next reset** footer selects the earliest future reset among the available windows. It shows a countdown, the window name and the exact local date and time. The display updates once a second while the usage panel is visible, including seconds during the final minute. After a deadline it selects the next future reset, or waits for new data if no future time is known. The countdown does not fetch limits or assume an allowance has replenished.
+
 If no usable snapshot exists, use Codex in your terminal, then refresh. `CODEX_HOME` must match the directory used by that terminal session. Subscription windows may be absent for API-key usage.
 
 Inspect the local result without opening a window:

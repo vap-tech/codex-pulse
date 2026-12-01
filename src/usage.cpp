@@ -1,6 +1,7 @@
 #include "usage.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 static std::optional<Window> parseWindow(const QJsonValue &value)
 {
@@ -40,4 +41,28 @@ QString windowLabel(const std::optional<Window> &window, const QString &fallback
     if (mins % 1440 == 0) return QStringLiteral("%1-day limit").arg(mins / 1440);
     if (mins % 60 == 0) return QStringLiteral("%1-hour limit").arg(mins / 60);
     return QStringLiteral("%1-minute limit").arg(mins);
+}
+
+std::optional<Reset> nextReset(const Usage &usage, qint64 now)
+{
+    std::optional<Reset> next;
+    for (const auto &entry : {std::pair{usage.primary, QStringLiteral("5-hour limit")},
+                              std::pair{usage.secondary, QStringLiteral("Weekly limit")}}) {
+        const auto &window = entry.first;
+        if (window && window->resetsAt > now && (!next || window->resetsAt < next->at))
+            next = Reset{window->resetsAt, windowLabel(window, entry.second)};
+    }
+    return next;
+}
+
+QString resetCountdown(qint64 seconds)
+{
+    if (seconds <= 0) return QStringLiteral("Due now");
+    if (seconds < 60) return QStringLiteral("in %1s").arg(seconds);
+    const auto minutes = seconds / 60 + (seconds % 60 != 0);
+    const auto days = minutes / 1440;
+    const auto hours = minutes % 1440 / 60;
+    if (days) return QStringLiteral("in %1d %2h %3m").arg(days).arg(hours).arg(minutes % 60);
+    if (hours) return QStringLiteral("in %1h %2m").arg(hours).arg(minutes % 60);
+    return QStringLiteral("in %1m").arg(minutes);
 }

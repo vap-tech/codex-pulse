@@ -32,6 +32,8 @@
 #include <QSystemTrayIcon>
 #include <QTextStream>
 #include <QVBoxLayout>
+#include <QShowEvent>
+#include <QHideEvent>
 #include <cmath>
 
 class PulseWindow : public QWidget {
@@ -94,6 +96,28 @@ public:
         body->addWidget(status);
         root->addWidget(card);
 
+        auto *resetCard = new QFrame;
+        resetCard->setObjectName("nextResetCard");
+        resetCard->setStyleSheet("QFrame#nextResetCard { background: palette(alternate-base); border-radius: 12px; }");
+        auto *resetLayout = new QVBoxLayout(resetCard);
+        resetLayout->setContentsMargins(18, 14, 18, 14);
+        resetLayout->setSpacing(6);
+        auto *resetHeading = new QLabel("Next reset");
+        resetHeading->setForegroundRole(QPalette::PlaceholderText);
+        resetValue = new QLabel;
+        resetValue->setObjectName("nextResetCountdown");
+        font = resetValue->font(); font.setPointSize(18); font.setBold(true); resetValue->setFont(font);
+        resetDetail = new QLabel;
+        resetDetail->setObjectName("nextResetDetail");
+        resetDetail->setForegroundRole(QPalette::PlaceholderText);
+        resetDetail->setWordWrap(true);
+        resetLayout->addWidget(resetHeading);
+        resetLayout->addWidget(resetValue);
+        resetLayout->addWidget(resetDetail);
+        root->addWidget(resetCard);
+        resetClock.setInterval(1000);
+        connect(&resetClock, &QTimer::timeout, this, [this] { updateNextReset(); });
+
         // A tray menu must outlive the usage surface being hidden on focus loss.
         // Parenting it to that surface makes Wayland dismiss both together.
         auto *menu = &trayMenu;
@@ -147,6 +171,17 @@ public:
         }
     }
 protected:
+    void showEvent(QShowEvent *event) override
+    {
+        updateNextReset();
+        resetClock.start();
+        QWidget::showEvent(event);
+    }
+    void hideEvent(QHideEvent *event) override
+    {
+        resetClock.stop();
+        QWidget::hideEvent(event);
+    }
     bool eventFilter(QObject *watched, QEvent *event) override
     {
         if (nativeMenu && watched == &trayMenu && event->type() == QEvent::WindowActivate) nativeMenuActivated = true;
@@ -227,6 +262,23 @@ private:
         renderRow(secondary, usage.secondary, "Weekly limit");
         updateTray(stale ? State::Offline : usage.state(), QString("%1: %2\n%3: %4%5").arg(primary.name->text(), primary.value->text(),
             secondary.name->text(), secondary.value->text(), stale ? "\nStale local snapshot" : ""));
+        updateNextReset();
+    }
+    void updateNextReset()
+    {
+        if (!resetValue) return;
+        const auto now = QDateTime::currentSecsSinceEpoch();
+        const auto next = nextReset(usage, now);
+        if (next) {
+            resetValue->setText(resetCountdown(next->at - now));
+            resetDetail->setText(QString("%1 · %2").arg(next->label,
+                QDateTime::fromSecsSinceEpoch(next->at).toLocalTime().toString("ddd, d MMM · HH:mm:ss")));
+        } else {
+            const bool elapsed = (usage.primary && usage.primary->resetsAt > 0) || (usage.secondary && usage.secondary->resetsAt > 0);
+            resetValue->setText(elapsed ? "Waiting for update" : "Unavailable");
+            resetDetail->setText(elapsed ? "Reset time passed · use Codex to confirm new limits."
+                                        : "No reset time in the current snapshot.");
+        }
     }
     void updateTray(State state, const QString &text)
     {
@@ -385,9 +437,12 @@ private:
     QMenu trayMenu;
     QSystemTrayIcon tray;
     QTimer poll;
+    QTimer resetClock;
     Usage usage;
     Row primary{}, secondary{};
     QLabel *status = nullptr;
+    QLabel *resetValue = nullptr;
+    QLabel *resetDetail = nullptr;
 };
 
 #ifndef CODEX_PULSE_NO_MAIN

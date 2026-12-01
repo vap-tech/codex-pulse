@@ -17,3 +17,9 @@ struct Usage {
 };
 Usage parseUsage(const QJsonObject &result);
 QString windowLabel(const std::optional<Window> &window, const QString &fallback);
+struct Reset {
+    qint64 at;
+    QString label;
+};
+std::optional<Reset> nextReset(const Usage &usage, qint64 now);
+QString resetCountdown(qint64 seconds);

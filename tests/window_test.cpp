@@ -54,6 +54,10 @@ int main(int argc, char **argv)
     }
     click(QSystemTrayIcon::Trigger);
     check(window.isVisible() && window.windowType() == Qt::Tool, "Primary click opens a tool panel, not an unparented Qt::Popup");
+    auto *countdown = window.findChild<QLabel *>("nextResetCountdown");
+    auto *resetDetail = window.findChild<QLabel *>("nextResetDetail");
+    check(countdown && countdown->isVisible() && countdown->text().startsWith("in "), "Show a countdown in the usage panel");
+    check(resetDetail && resetDetail->text().contains("5-hour limit"), "Identify which limit resets next");
     click(QSystemTrayIcon::DoubleClick);
     check(window.isVisible(), "Double-click signal must not immediately toggle the panel closed");
     click(QSystemTrayIcon::Trigger);
