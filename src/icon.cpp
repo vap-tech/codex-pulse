@@ -46,7 +46,7 @@ QIcon pulseIcon(State state, bool tile, const QColor &outline)
             // A neutral glyph with a separate status badge, like Plasma's tray items.
             p.setPen(QPen(outline.lightnessF() > .5 ? QColor("#20262f") : QColor("#ffffff"), 3));
             p.setBrush(stateColor(state));
-            p.drawEllipse(QRectF(68, 68, 27, 27));
+            p.drawEllipse(QRectF(66, 66, 31, 31));
         }
         p.end();
         icon.addPixmap(pixmap);
