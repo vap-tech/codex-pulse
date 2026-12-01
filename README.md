@@ -84,6 +84,14 @@ cmake --install build --prefix ~/.local
 
 Ensure `~/.local/bin` is in the desktop session's `PATH` for the installed launcher. Closing the window keeps the app in the tray; right-click the icon and choose **Quit** to exit. If no system tray is available, the app opens a regular window and exits when it closes.
 
+### Debian package
+
+Download the `codex-pulse-ubuntu-24.04-amd64` artifact from a successful [GitHub Actions build](https://github.com/vap-tech/codex-pulse/actions/workflows/build.yml), extract the archive and install the `.deb` with `sudo apt install ./codex-pulse_0.1.0_amd64.deb`. The Ubuntu build uses XWayland for tray panel placement. To build a package with native Wayland support on KDE neon, see [Building a Debian package](CONTRIBUTING.md#build-a-debian-package).
+
+### Start automatically in Plasma
+
+Add the command `/usr/bin/codex-pulse --autostart` in **System Settings → Autostart**. For a user install, use the absolute path to `~/.local/bin/codex-pulse` instead. Codex Pulse waits for the tray to come up at login and runs in the background. You can remove the entry from the same settings page.
+
 ### KDE Wayland panels
 
 With **LayerShellQt 6.6+** available at build time, the usage panel uses a native Wayland layer surface. It opens next to the tray when icon geometry is available, or at the lower right of the active screen, above the desktop panel. It reserves no screen space. Click again, press Escape or switch focus to dismiss it. Settings open as a separate window.

@@ -15,6 +15,7 @@
 #include <QDateTime>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QElapsedTimer>
 #include <QFormLayout>
 #include <QFrame>
 #include <QLabel>
@@ -176,7 +177,7 @@ public:
             if (reason == QSystemTrayIcon::Trigger) showPopup();
         });
         updateTray(State::Offline, "No usage data");
-        if (QSystemTrayIcon::isSystemTrayAvailable()) tray.show();
+        showTrayIfAvailable();
         client.onSnapshot = [this](const QJsonObject &result) {
             checkingCredits = false;
             creditsError = false;
@@ -217,6 +218,13 @@ public:
     }
 
     void selectFreeResetsTab() { pages->setCurrentIndex(1); }
+
+    bool showTrayIfAvailable()
+    {
+        if (!QSystemTrayIcon::isSystemTrayAvailable()) return false;
+        if (!tray.isVisible()) tray.show();
+        return true;
+    }
 
 protected:
     void showEvent(QShowEvent *event) override
@@ -570,6 +578,7 @@ int main(int argc, char **argv)
     parser.addHelpOption(); parser.addVersionOption();
     parser.addOption({"demo", "Show sample data without starting Codex."});
     parser.addOption({"tray", "Start in the system tray, if available."});
+    parser.addOption({"autostart", "Wait for the system tray at login and start without opening a window."});
     parser.addOption({"read-local", "Print the local quota snapshot as JSON and exit."});
     parser.addOption({"theme", "Override appearance: system, light, dark.", "theme"});
     parser.addOption({"snapshot", "Save a demo screenshot and exit (requires --demo).", "file"});
@@ -594,8 +603,20 @@ int main(int argc, char **argv)
     if (parser.isSet("snapshot-tab") && (!parser.isSet("snapshot") || (snapshotTab != "usage" && snapshotTab != "resets")))
         parser.showHelp(1);
     PulseWindow window(parser.isSet("demo"));
-    app.setQuitOnLastWindowClosed(!QSystemTrayIcon::isSystemTrayAvailable());
-    if (!parser.isSet("tray") || !QSystemTrayIcon::isSystemTrayAvailable()) window.show();
+    const bool trayReady = window.showTrayIfAvailable();
+    const bool autostart = parser.isSet("autostart");
+    app.setQuitOnLastWindowClosed(!trayReady && !autostart);
+    QElapsedTimer loginWait;
+    QTimer trayRetry;
+    if (autostart && !trayReady) {
+        loginWait.start();
+        QObject::connect(&trayRetry, &QTimer::timeout, &window, [&] {
+            if (window.showTrayIfAvailable()) trayRetry.stop();
+            else if (loginWait.hasExpired(30000)) app.quit();
+        });
+        trayRetry.start(500);
+    }
+    if (!autostart && (!parser.isSet("tray") || !trayReady)) window.show();
     if (parser.isSet("snapshot")) {
         if (snapshotTab == "resets") window.selectFreeResetsTab();
         window.show();

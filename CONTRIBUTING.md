@@ -34,6 +34,18 @@ QT_QPA_PLATFORM=offscreen ./build/codex-pulse --demo --theme dark --snapshot-tab
 
 Use labelled demo data for repository screenshots. Check both appearances and, for tray changes, both panel contrasts. Headless previews cover rendering; popup placement and tray interaction also need a desktop session.
 
+## Build a Debian package
+
+Install `dpkg-dev` along with the build dependencies. On KDE neon, install `liblayershellqtinterface-dev` before configuring to include native Wayland support.
+
+```sh
+cmake -S . -B build-package -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build-package -j
+cpack --config build-package/CPackConfig.cmake -G DEB -B build-package/packages
+```
+
+CPack derives shared library dependencies from the build host. Build on a distro that supplies the Qt and LayerShellQt packages you want to target. GitHub Actions builds an Ubuntu 24.04 amd64 package and uploads it as an artifact.
+
 ## Project layout
 
 | Path | Purpose |
